@@ -23,7 +23,7 @@ use heapless::{FnvIndexMap, String, Vec};
 use log::info;
 use trouble_host::prelude::*;
 
-use ble_testing_embassy_t::bluetti_encryption::{BluettiEncryption, Message, MessageType};
+use bluetti_encryption::{BluettiEncryption, Message, MessageType};
 
 // Only needed for the disabled connection code
 #[allow(unused_imports)]
@@ -98,6 +98,45 @@ const REG_CTRL_ECO_TIME_MODE_AC: u16 = 2018; // ECO time mode for AC
 const REG_CTRL_ECO_MIN_POWER_AC: u16 = 2019; // ECO minimum power threshold for AC (W)
 const REG_CTRL_CHARGING_MODE: u16 = 2020; // Charging mode (0=standard, 1=silent)
 const REG_CTRL_POWER_LIFTING: u16 = 2021; // Power lifting mode (0=off, 1=on)
+
+pub struct Esp32Rng {
+    rng: esp_hal::rng::Rng,
+}
+
+impl Default for Esp32Rng {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Esp32Rng {
+    pub fn new() -> Self {
+        Self {
+            rng: esp_hal::rng::Rng::new(),
+        }
+    }
+}
+
+impl rand_core::TryRng for Esp32Rng {
+    type Error = core::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok(self.rng.random())
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        let high = self.try_next_u32()? as u64;
+        let low = self.try_next_u32()? as u64;
+        Ok((high << 32) | low)
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
+        self.rng.read(dest);
+        Ok(())
+    }
+}
+
+impl rand_core::TryCryptoRng for Esp32Rng {}
 
 /// Calculate MODBUS CRC16
 fn modbus_crc16(data: &[u8]) -> u16 {
@@ -635,7 +674,8 @@ async fn test_bluetti_encrypted_modbus<'a, C: Controller, P: PacketPool>(
                                         log::warn!("   ✅ PEER_PUBKEY received!");
 
                                         // Generate and send our pubkey
-                                        match encryption.handle_peer_pubkey(&message) {
+                                        let mut rng = Esp32Rng::new();
+                                        match encryption.handle_peer_pubkey(&message, &mut rng) {
                                             Ok(response) => {
                                                 log::warn!("   📤 Sending MY_PUBKEY...");
                                                 match client
@@ -680,7 +720,8 @@ async fn test_bluetti_encrypted_modbus<'a, C: Controller, P: PacketPool>(
                                 let message = Message::new(data);
                                 if let Some(MessageType::PeerPubkey) = message.message_type() {
                                     log::warn!("   ✅ PEER_PUBKEY received (plain)!");
-                                    match encryption.handle_peer_pubkey(&message) {
+                                    let mut rng = Esp32Rng::new();
+                                    match encryption.handle_peer_pubkey(&message, &mut rng) {
                                         Ok(response) => {
                                             log::warn!("   📤 Sending MY_PUBKEY...");
                                             match client

@@ -39,23 +39,13 @@ esp-radio = { version = "0.17.0", features = [
     "log-04",
     "unstable",
 ] }
-trouble-host = { version = "0.5.1", features = [
-    "gatt",
-    "central",
-    "scan",
-] }
+trouble-host = { version = "0.5.1", features = ["gatt", "central", "scan"] }
 
 critical-section = "1.2.0"
 static_cell = "2.1.1"
 
-# Crypto dependencies for Bluetti encryption
-aes = "0.8"
-cbc = "0.1"
-p256 = { version = "0.14.0-rc.7", default-features = false, features = ["ecdh", "ecdsa", "arithmetic"] }
-sha2 = { version = "0.10", default-features = false }
-md-5 = { version = "0.10", default-features = false }
-hex = { version = "0.4", default-features = false, features = ["alloc"] }
-hex-literal = "1.1.0"
+# Bluetti encryption extracted as standalone reusable crate
+bluetti-encryption = { path = "../bluetti-encryption" }
 rand_core = { version = "0.10.0", default-features = false }
 
 
